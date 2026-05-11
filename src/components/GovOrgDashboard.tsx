@@ -40,12 +40,37 @@ const chartColors = ["#0f766e", "#c2410c", "#2563eb", "#7c3aed", "#ca8a04", "#05
 type NetworkNode = {
   id: string;
   label: string;
-  type: "root" | "ministry" | "org";
+  type: "root" | "ministry" | "region" | "org";
   x: number;
   y: number;
   radius: number;
   count?: number;
+  parentId?: string;
   record?: GovOrgRecord;
+};
+
+type EsgTag = {
+  key: "E" | "S" | "G";
+  label: "Environmental" | "Social" | "Governance";
+  className: string;
+};
+
+const esgTagConfig: Record<EsgTag["key"], EsgTag> = {
+  E: {
+    key: "E",
+    label: "Environmental",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-800"
+  },
+  S: {
+    key: "S",
+    label: "Social",
+    className: "border-sky-200 bg-sky-50 text-sky-800"
+  },
+  G: {
+    key: "G",
+    label: "Governance",
+    className: "border-violet-200 bg-violet-50 text-violet-800"
+  }
 };
 
 function normalize(value: string) {
@@ -62,7 +87,127 @@ function compactLabel(label: string, maxLength = 30) {
   return `${label.slice(0, maxLength - 1)}...`;
 }
 
-function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): NetworkNode[] {
+function getEsgTags(record: GovOrgRecord): EsgTag[] {
+  const text = normalize(
+    [
+      record.orgNameThai,
+      record.orgNameEnglish,
+      record.orgNameInitial,
+      record.ministryNameThai,
+      record.mainMissionName,
+      record.majorCategoryByLaw,
+      record.subCategoryByLaw,
+      record.majorCategoryByOpdc,
+      record.subCategoryByOpdc,
+      record.executivePosition
+    ].join(" ")
+  );
+  const tags = new Set<EsgTag["key"]>();
+
+  if (
+    /สิ่งแวดล้อม|ทรัพยากรธรรมชาติ|พลังงาน|น้ำ|ป่า|ประมง|เกษตร|อุตุนิยม|นิวเคลียร์|environment|energy|water|forest|fishery|agriculture|climate|pollution/.test(
+      text
+    )
+  ) {
+    tags.add("E");
+  }
+
+  if (
+    /สังคม|การศึกษา|สาธารณสุข|แรงงาน|สวัสดิการ|วัฒนธรรม|ผู้บริโภค|เด็ก|เยาวชน|คนพิการ|สุขภาพ|university|education|health|labor|labour|welfare|consumer|culture|social/.test(
+      text
+    )
+  ) {
+    tags.add("S");
+  }
+
+  if (
+    /กฎหมาย|ยุติธรรม|ตรวจสอบ|งบประมาณ|คลัง|บัญชี|กรม|สำนักงาน|คณะกรรมการ|เลขาธิการ|ราชการ|governance|law|justice|audit|budget|treasury|committee|secretariat|administration/.test(
+      text
+    )
+  ) {
+    tags.add("G");
+  }
+
+  if (tags.size === 0) tags.add("G");
+  return [...tags].map((tag) => esgTagConfig[tag]);
+}
+
+function getThaiRegion(province: string) {
+  const normalizedProvince = province.replace(/^จังหวัด/, "").replace(/^เขต/, "").trim();
+  const north = new Set([
+    "เชียงใหม่",
+    "เชียงราย",
+    "ลำปาง",
+    "ลำพูน",
+    "แม่ฮ่องสอน",
+    "น่าน",
+    "พะเยา",
+    "แพร่",
+    "อุตรดิตถ์",
+    "พิษณุโลก",
+    "สุโขทัย",
+    "ตาก",
+    "กำแพงเพชร",
+    "พิจิตร",
+    "เพชรบูรณ์",
+    "นครสวรรค์",
+    "อุทัยธานี"
+  ]);
+  const northeast = new Set([
+    "นครราชสีมา",
+    "บุรีรัมย์",
+    "สุรินทร์",
+    "ศรีสะเกษ",
+    "อุบลราชธานี",
+    "ยโสธร",
+    "ชัยภูมิ",
+    "อำนาจเจริญ",
+    "หนองบัวลำภู",
+    "ขอนแก่น",
+    "อุดรธานี",
+    "เลย",
+    "หนองคาย",
+    "มหาสารคาม",
+    "ร้อยเอ็ด",
+    "กาฬสินธุ์",
+    "สกลนคร",
+    "นครพนม",
+    "มุกดาหาร",
+    "บึงกาฬ"
+  ]);
+  const south = new Set([
+    "ชุมพร",
+    "ระนอง",
+    "สุราษฎร์ธานี",
+    "นครศรีธรรมราช",
+    "กระบี่",
+    "พังงา",
+    "ภูเก็ต",
+    "พัทลุง",
+    "ตรัง",
+    "ปัตตานี",
+    "สงขลา",
+    "สตูล",
+    "นราธิวาส",
+    "ยะลา"
+  ]);
+  const east = new Set(["ชลบุรี", "ระยอง", "จันทบุรี", "ตราด", "ฉะเชิงเทรา", "ปราจีนบุรี", "สระแก้ว"]);
+  const west = new Set(["กาญจนบุรี", "ราชบุรี", "เพชรบุรี", "ประจวบคีรีขันธ์"]);
+
+  if (province.includes("กรุงเทพ")) return "Bangkok";
+  if (north.has(normalizedProvince)) return "Northern Thailand";
+  if (northeast.has(normalizedProvince)) return "Northeastern Thailand";
+  if (south.has(normalizedProvince)) return "Southern Thailand";
+  if (east.has(normalizedProvince)) return "Eastern Thailand";
+  if (west.has(normalizedProvince)) return "Western Thailand";
+  return "Central Thailand";
+}
+
+function buildNetwork(
+  records: GovOrgRecord[],
+  selectedMinistry: string,
+  selectedRegion: string | null
+): NetworkNode[] {
   const width = 920;
   const height = 560;
   const root: NetworkNode = {
@@ -105,6 +250,60 @@ function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): Networ
     };
     nodes.push(ministryNode);
 
+    const shouldGroupByRegion = selectedMinistry !== "all" && orgs.length >= 40;
+    if (shouldGroupByRegion) {
+      const regionGroups = new Map<string, GovOrgRecord[]>();
+      for (const record of orgs) {
+        const region = getThaiRegion(record.province || "Unknown");
+        regionGroups.set(region, [...(regionGroups.get(region) ?? []), record]);
+      }
+
+      const regions = [...regionGroups.entries()].sort((a, b) => b[1].length - a[1].length);
+      regions.forEach(([region, regionOrgs], regionIndex) => {
+        const regionAngle = (Math.PI * 2 * regionIndex) / Math.max(regions.length, 1) - Math.PI / 2;
+        const regionX = ministryNode.x + Math.cos(regionAngle) * 135;
+        const regionY = ministryNode.y + Math.sin(regionAngle) * 135;
+        const regionId = `region:${region}`;
+        nodes.push({
+          id: regionId,
+          label: region,
+          type: "region",
+          x: regionX,
+          y: regionY,
+          radius: Math.min(28, 14 + Math.sqrt(regionOrgs.length) * 3),
+          count: regionOrgs.length,
+          parentId: ministryNode.id
+        });
+
+        const isSelectedRegion = selectedRegion === region;
+        const previewLimit = selectedRegion ? 0 : 3;
+        const visibleRegionOrgs = isSelectedRegion
+          ? regionOrgs
+          : regionOrgs.slice(0, previewLimit);
+
+        visibleRegionOrgs.forEach((record, orgIndex) => {
+          const visibleOrgCount = visibleRegionOrgs.length;
+          const orgAngle =
+            (Math.PI * 2 * orgIndex) / Math.max(visibleOrgCount, 1) -
+            Math.PI / 2 +
+            regionIndex * 0.09;
+          const ring = Math.floor(orgIndex / 14);
+          const spread = 54 + ring * 34;
+          nodes.push({
+            id: `org:${record.id}`,
+            label: record.orgNameAbbr || record.orgNameThai,
+            type: "org",
+            x: regionX + Math.cos(orgAngle) * spread,
+            y: regionY + Math.sin(orgAngle) * spread,
+            radius: 7,
+            parentId: regionId,
+            record
+          });
+        });
+      });
+      return;
+    }
+
     const limit = selectedMinistry === "all" ? 3 : orgs.length;
     orgs.slice(0, limit).forEach((record, orgIndex) => {
       const visibleOrgCount = Math.min(orgs.length, limit);
@@ -122,6 +321,7 @@ function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): Networ
         x: ministryNode.x + Math.cos(orgAngle) * spread,
         y: ministryNode.y + Math.sin(orgAngle) * spread,
         radius: 7,
+        parentId: ministryNode.id,
         record
       });
     });
@@ -133,18 +333,24 @@ function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): Networ
 function NetworkGraph({
   records,
   selectedMinistry,
+  selectedRegion,
   activeNodeId,
   onSelect
 }: {
   records: GovOrgRecord[];
   selectedMinistry: string;
+  selectedRegion: string | null;
   activeNodeId: string;
   onSelect: (node: NetworkNode) => void;
 }) {
-  const nodes = useMemo(() => buildNetwork(records, selectedMinistry), [records, selectedMinistry]);
+  const nodes = useMemo(
+    () => buildNetwork(records, selectedMinistry, selectedRegion),
+    [records, selectedMinistry, selectedRegion]
+  );
   const [zoom, setZoom] = useState(1);
   const root = nodes[0];
   const ministries = nodes.filter((node) => node.type === "ministry");
+  const regions = nodes.filter((node) => node.type === "region");
   const orgs = nodes.filter((node) => node.type === "org");
   const scaledWidth = 920 / zoom;
   const scaledHeight = 560 / zoom;
@@ -178,16 +384,31 @@ function NetworkGraph({
             strokeWidth={2}
           />
         ))}
-        {orgs.map((org) => {
-          const ministry = ministries.find(
-            (node) => node.label === org.record?.ministryNameThai
+        {regions.map((region) => {
+          const parent = nodes.find((node) => node.id === region.parentId);
+          if (!parent) return null;
+          return (
+            <line
+              key={`edge-${region.id}`}
+              x1={parent.x}
+              y1={parent.y}
+              x2={region.x}
+              y2={region.y}
+              stroke="#a7c5d8"
+              strokeWidth={2}
+            />
           );
-          if (!ministry) return null;
+        })}
+        {orgs.map((org) => {
+          const parent =
+            nodes.find((node) => node.id === org.parentId) ??
+            ministries.find((node) => node.label === org.record?.ministryNameThai);
+          if (!parent) return null;
           return (
             <line
               key={`edge-${org.id}`}
-              x1={ministry.x}
-              y1={ministry.y}
+              x1={parent.x}
+              y1={parent.y}
               x2={org.x}
               y2={org.y}
               stroke="#cbd5d7"
@@ -198,7 +419,13 @@ function NetworkGraph({
         {nodes.map((node) => {
           const isActive = activeNodeId === node.id;
           const fill =
-            node.type === "root" ? "#0f766e" : node.type === "ministry" ? "#2563eb" : "#d97706";
+            node.type === "root"
+              ? "#0f766e"
+              : node.type === "ministry"
+                ? "#2563eb"
+                : node.type === "region"
+                  ? "#0891b2"
+                  : "#d97706";
           return (
             <g
               key={node.id}
@@ -274,6 +501,7 @@ function NetworkGraph({
       <div className="absolute bottom-3 left-3 flex flex-wrap gap-2">
         <Badge variant="secondary">root</Badge>
         <Badge className="bg-blue-600">ministry</Badge>
+        <Badge className="bg-cyan-600">region</Badge>
         <Badge className="bg-amber-600">organization</Badge>
       </div>
     </div>
@@ -291,6 +519,8 @@ function OrgDetails({ record }: { record?: GovOrgRecord }) {
       </Card>
     );
   }
+
+  const esgTags = getEsgTags(record);
 
   return (
     <Card className="h-full">
@@ -312,6 +542,16 @@ function OrgDetails({ record }: { record?: GovOrgRecord }) {
           <div>
             <p className="font-medium">Mission</p>
             <p className="text-muted-foreground">{record.mainMissionName || "Not classified"}</p>
+          </div>
+          <div>
+            <p className="font-medium">ESG Tags</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {esgTags.map((tag) => (
+                <Badge key={tag.key} className={tag.className} variant="outline">
+                  {tag.key} - {tag.label}
+                </Badge>
+              ))}
+            </div>
           </div>
           <div>
             <p className="font-medium">Executive</p>
@@ -340,6 +580,7 @@ function OrgDetails({ record }: { record?: GovOrgRecord }) {
 export function GovOrgDashboard() {
   const [query, setQuery] = useState("");
   const [selectedMinistry, setSelectedMinistry] = useState("all");
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   const [activeNodeId, setActiveNodeId] = useState("root");
   const [selectedRecord, setSelectedRecord] = useState<GovOrgRecord | undefined>();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -359,7 +600,8 @@ export function GovOrgDashboard() {
             record.orgNameAbbr,
             record.ministryNameThai,
             record.mainMissionName,
-            record.province
+            record.province,
+            ...getEsgTags(record).flatMap((tag) => [tag.key, tag.label])
           ].join(" ")
         ).includes(search);
       return ministryMatch && searchMatch;
@@ -378,6 +620,25 @@ export function GovOrgDashboard() {
   );
   const selectedMinistryLabel =
     selectedMinistry === "all" ? "All ministries" : selectedMinistry;
+  const networkSubtitle =
+    selectedRegion && selectedMinistry !== "all"
+      ? `Region focus: ${selectedRegion}. Showing all organizations in that region.`
+      : selectedMinistry !== "all"
+        ? "Select a region node to expand all organizations in that region."
+        : "Select a ministry node to focus it.";
+  const esgSummary = useMemo(
+    () =>
+      (["E", "S", "G"] as const).map((key) => {
+        const tag = esgTagConfig[key];
+        return {
+          ...tag,
+          count: snapshot.records.filter((record) =>
+            getEsgTags(record).some((recordTag) => recordTag.key === key)
+          ).length
+        };
+      }),
+    []
+  );
   const bangkokShare = snapshot.records.filter((record) =>
     record.province.includes("กรุงเทพ")
   ).length;
@@ -471,6 +732,7 @@ export function GovOrgDashboard() {
                     value={selectedMinistry}
                     onChange={(event) => {
                       setSelectedMinistry(event.target.value);
+                      setSelectedRegion(null);
                       setActiveNodeId("root");
                       setSelectedRecord(undefined);
                     }}
@@ -506,6 +768,7 @@ export function GovOrgDashboard() {
                       className="min-w-56 rounded-md border bg-white p-3 text-left text-sm transition-colors hover:bg-muted"
                       onClick={() => {
                         setSelectedMinistry(ministry.name);
+                        setSelectedRegion(null);
                         setActiveNodeId("root");
                         setSelectedRecord(undefined);
                       }}
@@ -528,6 +791,7 @@ export function GovOrgDashboard() {
                     <CardTitle>{selectedMinistryLabel}</CardTitle>
                     <CardDescription>
                       Showing {filteredRecords.length} matching organizations. Select a node to inspect it.
+                      <span className="block">{networkSubtitle}</span>
                     </CardDescription>
                   </div>
                   <Button
@@ -535,6 +799,7 @@ export function GovOrgDashboard() {
                     onClick={() => {
                       setQuery("");
                       setSelectedMinistry("all");
+                      setSelectedRegion(null);
                       setSelectedRecord(undefined);
                       setActiveNodeId("root");
                     }}
@@ -547,16 +812,24 @@ export function GovOrgDashboard() {
                   <NetworkGraph
                     records={filteredRecords}
                     selectedMinistry={selectedMinistry}
+                    selectedRegion={selectedRegion}
                     activeNodeId={activeNodeId}
                     onSelect={(node) => {
                       setActiveNodeId(node.id);
                       if (node.type === "root") {
                         setSelectedMinistry("all");
+                        setSelectedRegion(null);
                         setSelectedRecord(undefined);
                         return;
                       }
                       if (node.type === "ministry") {
                         setSelectedMinistry(node.label);
+                        setSelectedRegion(null);
+                        setSelectedRecord(undefined);
+                        return;
+                      }
+                      if (node.type === "region") {
+                        setSelectedRegion(node.label);
                         setSelectedRecord(undefined);
                         return;
                       }
@@ -623,6 +896,26 @@ export function GovOrgDashboard() {
                       <Tooltip />
                     </PieChart>
                   </ResponsiveContainer>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle>ESG Tag Coverage</CardTitle>
+                  <CardDescription>
+                    Heuristic tags generated from each organization&apos;s ministry, mission, and name.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 md:grid-cols-3">
+                  {esgSummary.map((tag) => (
+                    <div key={tag.key} className="rounded-lg border bg-white p-4">
+                      <Badge className={tag.className} variant="outline">
+                        {tag.key} - {tag.label}
+                      </Badge>
+                      <p className="mt-3 text-2xl font-semibold">{tag.count}</p>
+                      <p className="text-sm text-muted-foreground">tagged organizations</p>
+                    </div>
+                  ))}
                 </CardContent>
               </Card>
 
