@@ -77,16 +77,32 @@ writes `src/data/gov-orgs.json`.
 ## Dashboard Features
 
 - Interactive network view: Thai Government -> ministries -> organizations
-- Search across Thai name, English name, abbreviation, ministry, mission, and province
+- Large focused ministries can drill down through a region layer before showing organizations
+- Region drill-down uses preview dots first, then expands all organizations in a clicked region
+- Zoom controls for the network chart, plus mouse-wheel/trackpad zoom
+- Search across Thai name, English name, abbreviation, ministry, mission, province, and ESG tag
 - Ministry filter
-- Clickable organization details with ministry, mission, executive title, location, and website
-- ESG Lens tab with ministry load, mission mix, and data-science extension ideas
+- Clickable organization details with ministry, mission, ESG tags, executive title, location, and website
+- ESG Lens tab with ministry load, mission mix, ESG tag coverage, and data-science extension ideas
 - Mobile-friendly layout around 375px wide
 
 ## Data-Science Notes
 
-This directory becomes more useful for ESG users when it is enriched beyond a
-static org chart:
+This POC includes an explainable first-pass ESG tagging layer. Tags are generated
+from organization name, ministry, mission, category, and executive/category text:
+
+- `E - Environmental`: natural resources, environment, energy, water, forestry,
+  fishery, agriculture, climate, pollution, and similar agencies.
+- `S - Social`: education, health, labor, welfare, culture, consumer protection,
+  youth, disability, and similar public-service agencies.
+- `G - Governance`: law, justice, audit, budget, treasury, committees,
+  secretariats, public administration, and similar governance agencies.
+
+The tags are heuristic rather than a trained model. They are useful for
+discovery and review, but should be validated by domain experts before being
+treated as official classifications.
+
+Future data-science extensions:
 
 - Regulator mapping: tag agencies by ESG topic such as climate, labor, health,
   biodiversity, anti-corruption, disclosure, licensing, or enforcement.
@@ -100,13 +116,12 @@ static org chart:
 - Customer education: turn ministry/mission clusters into guided explainers for
   non-Thai users who need to understand which public body owns a topic.
 
-## Screenshot Notes
+## Review Notes
 
-I could not capture a live screenshot in this workspace because `npm` is not
-installed on the machine PATH, so the Vite dev server could not be started here.
-Once Node/npm are available, run `npm install && npm run dev` and capture:
+The local review server can be started with:
 
-- Network tab at desktop width
-- ESG Lens tab at mobile width
+```bash
+npm run dev
+```
 
-The source code and data snapshot are ready for that run.
+The branch was checked with `npm run typecheck` and `npm run build`.
