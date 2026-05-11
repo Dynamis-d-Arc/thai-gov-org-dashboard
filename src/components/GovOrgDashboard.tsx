@@ -203,7 +203,11 @@ function getThaiRegion(province: string) {
   return "Central Thailand";
 }
 
-function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): NetworkNode[] {
+function buildNetwork(
+  records: GovOrgRecord[],
+  selectedMinistry: string,
+  selectedRegion: string | null
+): NetworkNode[] {
   const width = 920;
   const height = 560;
   const root: NetworkNode = {
@@ -271,8 +275,14 @@ function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): Networ
           parentId: ministryNode.id
         });
 
-        regionOrgs.forEach((record, orgIndex) => {
-          const visibleOrgCount = regionOrgs.length;
+        const isSelectedRegion = selectedRegion === region;
+        const previewLimit = selectedRegion ? 0 : 3;
+        const visibleRegionOrgs = isSelectedRegion
+          ? regionOrgs
+          : regionOrgs.slice(0, previewLimit);
+
+        visibleRegionOrgs.forEach((record, orgIndex) => {
+          const visibleOrgCount = visibleRegionOrgs.length;
           const orgAngle =
             (Math.PI * 2 * orgIndex) / Math.max(visibleOrgCount, 1) -
             Math.PI / 2 +
@@ -323,15 +333,20 @@ function buildNetwork(records: GovOrgRecord[], selectedMinistry: string): Networ
 function NetworkGraph({
   records,
   selectedMinistry,
+  selectedRegion,
   activeNodeId,
   onSelect
 }: {
   records: GovOrgRecord[];
   selectedMinistry: string;
+  selectedRegion: string | null;
   activeNodeId: string;
   onSelect: (node: NetworkNode) => void;
 }) {
-  const nodes = useMemo(() => buildNetwork(records, selectedMinistry), [records, selectedMinistry]);
+  const nodes = useMemo(
+    () => buildNetwork(records, selectedMinistry, selectedRegion),
+    [records, selectedMinistry, selectedRegion]
+  );
   const [zoom, setZoom] = useState(1);
   const root = nodes[0];
   const ministries = nodes.filter((node) => node.type === "ministry");
@@ -565,6 +580,7 @@ function OrgDetails({ record }: { record?: GovOrgRecord }) {
 export function GovOrgDashboard() {
   const [query, setQuery] = useState("");
   const [selectedMinistry, setSelectedMinistry] = useState("all");
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   const [activeNodeId, setActiveNodeId] = useState("root");
   const [selectedRecord, setSelectedRecord] = useState<GovOrgRecord | undefined>();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -604,6 +620,12 @@ export function GovOrgDashboard() {
   );
   const selectedMinistryLabel =
     selectedMinistry === "all" ? "All ministries" : selectedMinistry;
+  const networkSubtitle =
+    selectedRegion && selectedMinistry !== "all"
+      ? `Region focus: ${selectedRegion}. Showing all organizations in that region.`
+      : selectedMinistry !== "all"
+        ? "Select a region node to expand all organizations in that region."
+        : "Select a ministry node to focus it.";
   const esgSummary = useMemo(
     () =>
       (["E", "S", "G"] as const).map((key) => {
@@ -710,6 +732,7 @@ export function GovOrgDashboard() {
                     value={selectedMinistry}
                     onChange={(event) => {
                       setSelectedMinistry(event.target.value);
+                      setSelectedRegion(null);
                       setActiveNodeId("root");
                       setSelectedRecord(undefined);
                     }}
@@ -745,6 +768,7 @@ export function GovOrgDashboard() {
                       className="min-w-56 rounded-md border bg-white p-3 text-left text-sm transition-colors hover:bg-muted"
                       onClick={() => {
                         setSelectedMinistry(ministry.name);
+                        setSelectedRegion(null);
                         setActiveNodeId("root");
                         setSelectedRecord(undefined);
                       }}
@@ -767,6 +791,7 @@ export function GovOrgDashboard() {
                     <CardTitle>{selectedMinistryLabel}</CardTitle>
                     <CardDescription>
                       Showing {filteredRecords.length} matching organizations. Select a node to inspect it.
+                      <span className="block">{networkSubtitle}</span>
                     </CardDescription>
                   </div>
                   <Button
@@ -774,6 +799,7 @@ export function GovOrgDashboard() {
                     onClick={() => {
                       setQuery("");
                       setSelectedMinistry("all");
+                      setSelectedRegion(null);
                       setSelectedRecord(undefined);
                       setActiveNodeId("root");
                     }}
@@ -786,16 +812,24 @@ export function GovOrgDashboard() {
                   <NetworkGraph
                     records={filteredRecords}
                     selectedMinistry={selectedMinistry}
+                    selectedRegion={selectedRegion}
                     activeNodeId={activeNodeId}
                     onSelect={(node) => {
                       setActiveNodeId(node.id);
                       if (node.type === "root") {
                         setSelectedMinistry("all");
+                        setSelectedRegion(null);
                         setSelectedRecord(undefined);
                         return;
                       }
                       if (node.type === "ministry") {
                         setSelectedMinistry(node.label);
+                        setSelectedRegion(null);
+                        setSelectedRecord(undefined);
+                        return;
+                      }
+                      if (node.type === "region") {
+                        setSelectedRegion(node.label);
                         setSelectedRecord(undefined);
                         return;
                       }
