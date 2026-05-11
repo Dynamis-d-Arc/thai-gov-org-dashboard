@@ -208,8 +208,8 @@ function buildNetwork(
   selectedMinistry: string,
   selectedRegion: string | null
 ): NetworkNode[] {
-  const width = 920;
-  const height = 560;
+  const width = 1100;
+  const height = 720;
   const root: NetworkNode = {
     id: "root",
     label: "Thai Government",
@@ -233,7 +233,7 @@ function buildNetwork(
       : ministries.filter(([name]) => name === selectedMinistry);
 
   const nodes = [root];
-  const ministryRadius = selectedMinistry === "all" ? 215 : 150;
+  const ministryRadius = selectedMinistry === "all" ? 300 : 190;
 
   visibleMinistries.forEach(([ministry, orgs], index) => {
     const angle = (Math.PI * 2 * index) / Math.max(visibleMinistries.length, 1) - Math.PI / 2;
@@ -261,8 +261,8 @@ function buildNetwork(
       const regions = [...regionGroups.entries()].sort((a, b) => b[1].length - a[1].length);
       regions.forEach(([region, regionOrgs], regionIndex) => {
         const regionAngle = (Math.PI * 2 * regionIndex) / Math.max(regions.length, 1) - Math.PI / 2;
-        const regionX = ministryNode.x + Math.cos(regionAngle) * 135;
-        const regionY = ministryNode.y + Math.sin(regionAngle) * 135;
+        const regionX = ministryNode.x + Math.cos(regionAngle) * 210;
+        const regionY = ministryNode.y + Math.sin(regionAngle) * 210;
         const regionId = `region:${region}`;
         nodes.push({
           id: regionId,
@@ -287,8 +287,8 @@ function buildNetwork(
             (Math.PI * 2 * orgIndex) / Math.max(visibleOrgCount, 1) -
             Math.PI / 2 +
             regionIndex * 0.09;
-          const ring = Math.floor(orgIndex / 14);
-          const spread = 54 + ring * 34;
+          const ring = Math.floor(orgIndex / 12);
+          const spread = isSelectedRegion ? 96 + ring * 58 : 78;
           nodes.push({
             id: `org:${record.id}`,
             label: record.orgNameAbbr || record.orgNameThai,
@@ -313,7 +313,7 @@ function buildNetwork(
         selectedMinistry === "all"
           ? angle + (orgIndex - visibleOrgCount / 2) * 0.14
           : focusedAngle + ring * 0.14;
-      const spread = selectedMinistry === "all" ? 72 : 112 + ring * 46;
+      const spread = selectedMinistry === "all" ? 112 : 112 + ring * 46;
       nodes.push({
         id: `org:${record.id}`,
         label: record.orgNameAbbr || record.orgNameThai,
@@ -352,17 +352,19 @@ function NetworkGraph({
   const ministries = nodes.filter((node) => node.type === "ministry");
   const regions = nodes.filter((node) => node.type === "region");
   const orgs = nodes.filter((node) => node.type === "org");
-  const scaledWidth = 920 / zoom;
-  const scaledHeight = 560 / zoom;
-  const viewBoxX = (920 - scaledWidth) / 2;
-  const viewBoxY = (560 - scaledHeight) / 2;
+  const canvasWidth = 1100;
+  const canvasHeight = 720;
+  const scaledWidth = canvasWidth / zoom;
+  const scaledHeight = canvasHeight / zoom;
+  const viewBoxX = (canvasWidth - scaledWidth) / 2;
+  const viewBoxY = (canvasHeight - scaledHeight) / 2;
 
   function updateZoom(nextZoom: number) {
     setZoom(Math.min(2.2, Math.max(0.65, Number(nextZoom.toFixed(2)))));
   }
 
   return (
-    <div className="relative h-[420px] overflow-hidden rounded-lg border bg-white md:h-[560px]">
+    <div className="relative h-[460px] overflow-hidden rounded-lg border bg-white md:h-[680px]">
       <svg
         viewBox={`${viewBoxX} ${viewBoxY} ${scaledWidth} ${scaledHeight}`}
         className="h-full w-full touch-pan-y"
