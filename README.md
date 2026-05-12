@@ -36,8 +36,8 @@ Named export:
 import { GovOrgDashboard } from "./src/components/GovOrgDashboard";
 ```
 
-The component is self-contained and reads from the bundled JSON snapshot at
-`src/data/gov-orgs.json`.
+The component is self-contained and lazy-loads a static JSON snapshot from
+`public/data/gov-orgs.json`.
 
 ## Data Flow
 
@@ -47,12 +47,16 @@ Source dataset:
 - CKAN datastore API:
   <https://opend.data.go.th/get-ckan/datastore_search?resource_id=1be441bc-921a-431b-ae1c-a6eebf6ec807>
 
-Chosen storage: bundled JSON snapshot.
+Chosen storage: static JSON snapshot served as a separate browser-cacheable asset.
 
 Why this choice:
 
 - The dashboard is intended to be integrated directly into another repo, not run as a hosted service.
-- A bundled JSON file keeps the component portable and fast.
+- A static JSON file keeps the component portable and fast.
+- The JSON is fetched only when this dashboard mounts, so other dashboard tabs do
+  not pay the data parsing cost up front.
+- Browser and platform HTTP caching can cache `/data/gov-orgs.json` separately
+  from the JavaScript bundle.
 - The API key does not need to be exposed in browser code.
 - The dataset is small enough for a static asset: 411 normalized records in the current snapshot.
 - The fetch script keeps the flow reproducible if the source changes.
@@ -72,7 +76,14 @@ npm run fetch:data
 
 The script pages through the datastore, normalizes field names, trims whitespace,
 builds aggregates for ministries, missions, provinces, and OPDC categories, then
-writes `src/data/gov-orgs.json`.
+writes `public/data/gov-orgs.json`.
+
+The data file is not updated automatically. Refresh it manually with
+`npm run fetch:data`, then commit and push the updated JSON file.
+
+In production, the hosting platform can cache `/data/gov-orgs.json` as a static
+asset. In browser DevTools, the optimized version should show a separate request
+for `/data/gov-orgs.json`, often with `from disk cache` on repeat loads.
 
 ## Dashboard Features
 

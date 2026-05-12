@@ -8,7 +8,7 @@ const API_KEY = process.env.DATA_GO_TH_API_KEY ?? "GeAcMeNgjl7sVSyis9EIFi9torC5i
 const PAGE_SIZE = 100;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outFile = path.join(root, "src", "data", "gov-orgs.json");
+const outFile = path.join(root, "public", "data", "gov-orgs.json");
 
 function cleanText(value) {
   if (value === null || value === undefined) return "";

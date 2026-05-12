@@ -11,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -24,7 +24,6 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import snapshotData from "@/data/gov-orgs.json";
 import type { GovOrgRecord, GovOrgSnapshot } from "@/data/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,8 +31,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const snapshot = snapshotData as GovOrgSnapshot;
 
 const chartColors = ["#0f766e", "#c2410c", "#2563eb", "#7c3aed", "#ca8a04", "#059669"];
 
@@ -580,6 +577,72 @@ function OrgDetails({ record }: { record?: GovOrgRecord }) {
 }
 
 export function GovOrgDashboard() {
+  const [snapshot, setSnapshot] = useState<GovOrgSnapshot | null>(null);
+  const [dataError, setDataError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadSnapshot() {
+      try {
+        const response = await fetch("/data/gov-orgs.json", {
+          cache: "force-cache",
+          signal: controller.signal
+        });
+        if (!response.ok) {
+          throw new Error(`Unable to load government data (${response.status})`);
+        }
+        const nextSnapshot = (await response.json()) as GovOrgSnapshot;
+        setSnapshot(nextSnapshot);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setDataError(error instanceof Error ? error.message : "Unable to load government data");
+      }
+    }
+
+    loadSnapshot();
+    return () => controller.abort();
+  }, []);
+
+  if (dataError) {
+    return (
+      <div className="min-h-screen px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-3xl">
+          <Card>
+            <CardHeader>
+              <CardTitle>Thai Government Organization Network</CardTitle>
+              <CardDescription>{dataError}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button onClick={() => window.location.reload()} variant="outline">
+                Reload data
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <div className="min-h-screen px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-3xl">
+          <Card>
+            <CardHeader>
+              <CardTitle>Thai Government Organization Network</CardTitle>
+              <CardDescription>Loading cached government organization data...</CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  return <GovOrgDashboardContent snapshot={snapshot} />;
+}
+
+function GovOrgDashboardContent({ snapshot }: { snapshot: GovOrgSnapshot }) {
   const [query, setQuery] = useState("");
   const [selectedMinistry, setSelectedMinistry] = useState("all");
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
