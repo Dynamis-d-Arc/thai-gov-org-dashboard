@@ -579,12 +579,6 @@ function OrgDetails({ record }: { record?: GovOrgRecord }) {
 export function GovOrgDashboard() {
   const [snapshot, setSnapshot] = useState<GovOrgSnapshot | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [selectedMinistry, setSelectedMinistry] = useState("all");
-  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
-  const [activeNodeId, setActiveNodeId] = useState("root");
-  const [selectedRecord, setSelectedRecord] = useState<GovOrgRecord | undefined>();
-  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -644,6 +638,17 @@ export function GovOrgDashboard() {
       </div>
     );
   }
+
+  return <GovOrgDashboardContent snapshot={snapshot} />;
+}
+
+function GovOrgDashboardContent({ snapshot }: { snapshot: GovOrgSnapshot }) {
+  const [query, setQuery] = useState("");
+  const [selectedMinistry, setSelectedMinistry] = useState("all");
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
+  const [activeNodeId, setActiveNodeId] = useState("root");
+  const [selectedRecord, setSelectedRecord] = useState<GovOrgRecord | undefined>();
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const ministries = snapshot.ministries;
   const filteredRecords = useMemo(() => {
