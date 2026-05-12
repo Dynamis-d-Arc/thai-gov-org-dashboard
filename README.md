@@ -78,6 +78,13 @@ The script pages through the datastore, normalizes field names, trims whitespace
 builds aggregates for ministries, missions, provinces, and OPDC categories, then
 writes `public/data/gov-orgs.json`.
 
+The data file is not updated automatically. Refresh it manually with
+`npm run fetch:data`, then commit and push the updated JSON file.
+
+In production, the hosting platform can cache `/data/gov-orgs.json` as a static
+asset. In browser DevTools, the optimized version should show a separate request
+for `/data/gov-orgs.json`, often with `from disk cache` on repeat loads.
+
 ## Dashboard Features
 
 - Interactive network view: Thai Government -> ministries -> organizations
